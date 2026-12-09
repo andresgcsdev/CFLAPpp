@@ -1,10 +1,15 @@
 # CFLAP++
 
-![CFLAP++ logo](assets/cflap_logo.png)
+<p align="center">
+  <img src="assets/readme-logo.png" alt="CFLAP++ logo" width="360">
+</p>
 
 CFLAP++ is a JFLAP-inspired editor and simulator for **linear bounded automata
 (LBAs)**. It is written in C++20 and currently uses the native Windows API and
 GDI for its desktop interface.
+
+**Development note:** This project was developed with AI assistance, guided by
+the project author.
 
 > **Platform:** This version supports Windows only. The earlier Qt
 > cross-platform port has been rolled back; Linux is not currently supported.
