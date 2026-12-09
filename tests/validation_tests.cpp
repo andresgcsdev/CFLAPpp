@@ -73,6 +73,35 @@ void allowsIncompleteButStructurallySoundEditorModels() {
     require(error.empty(), "successful validation should clear the error");
 }
 
+void allowsAnEmptyEditorDraftAndEverySupportedMove() {
+    LbaAutomaton emptyDraft;
+    std::string error = "previous failure";
+    require(validateAutomaton(emptyDraft, error),
+            "an empty draft should be structurally valid before editing");
+    require(error.empty(), "successful validation should clear stale errors");
+
+    auto machine = machineWithStates({{"q0"}});
+    machine.transitions = {
+        {0, 0, 'a', 'a', 'L'},
+        {0, 0, 'a', 'a', 'R'},
+        {0, 0, 'a', 'a', 'S'},
+    };
+    require(validateAutomaton(machine, error),
+            "left, right, and stationary moves should all be valid");
+}
+
+void permitsDuplicateTransitionsAsNondeterministicChoices() {
+    auto machine = machineWithStates({{"q0"}});
+    machine.transitions = {
+        {0, 0, 'a', 'a', 'S'},
+        {0, 0, 'a', 'a', 'S'},
+    };
+
+    std::string error;
+    require(validateAutomaton(machine, error),
+            "duplicate transition rules should remain valid nondeterministic choices");
+}
+
 } // namespace
 
 void addValidationTests(std::vector<TestCase>& tests) {
@@ -81,5 +110,7 @@ void addValidationTests(std::vector<TestCase>& tests) {
         {"transition validation", validatesTransitionReferencesSymbolsAndMoves},
         {"visible-symbol validation", validatesBlankAndInputAlphabetCharacters},
         {"incomplete editor model validation", allowsIncompleteButStructurallySoundEditorModels},
+        {"empty draft and supported moves", allowsAnEmptyEditorDraftAndEverySupportedMove},
+        {"duplicate nondeterministic transitions", permitsDuplicateTransitionsAsNondeterministicChoices},
     });
 }

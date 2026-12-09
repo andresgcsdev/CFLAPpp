@@ -84,6 +84,7 @@ LbaSimulationResult simulateLba(const LbaAutomaton& automaton,
                 &transition);
     }
 
+    // Branches that produce identical tapes share one stored tape string.
     std::unordered_map<std::string, std::size_t> tapeIds;
     std::vector<const std::string*> tapes;
     tapeIds.reserve(4096);
@@ -102,6 +103,8 @@ LbaSimulationResult simulateLba(const LbaAutomaton& automaton,
         : input;
     const std::size_t initialTapeId = internTape(std::move(initialTape));
 
+    // Appending successors gives breadth-first order; parent indices rebuild a
+    // single accepting trace without copying a path into every search node.
     std::vector<SearchNode> nodes;
     nodes.reserve(4096);
     std::unordered_set<ConfigurationKey, ConfigurationHash> visited;

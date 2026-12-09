@@ -6,6 +6,7 @@
 
 namespace cflap {
 
+/// A graph node; x and y are canvas coordinates.
 struct LbaState {
     std::string name;
     int x = 0;
@@ -13,6 +14,7 @@ struct LbaState {
     bool accepting = false;
 };
 
+/// A nondeterministic rule that reads, writes, then moves the tape head.
 struct LbaTransition {
     int from = -1;
     int to = -1;
@@ -21,6 +23,7 @@ struct LbaTransition {
     char move = 'S';
 };
 
+/// One simulator configuration. head is an index into tape.
 struct LbaConfiguration {
     int state = -1;
     std::string tape;
@@ -29,6 +32,7 @@ struct LbaConfiguration {
     bool operator==(const LbaConfiguration&) const = default;
 };
 
+/// The complete editable LBA; startState is -1 while no start is selected.
 struct LbaAutomaton {
     std::vector<LbaState> states;
     std::vector<LbaTransition> transitions;

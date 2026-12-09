@@ -46,9 +46,13 @@ void observesRenamedStateNumbers() {
 void parsesOnlyCompleteNumberedStateNames() {
     require(parseNumberedStateName("q23") == 23,
             "numbered state names should expose their numeric suffix");
+    require(parseNumberedStateName("q000") == 0,
+            "leading zeroes should not change the parsed number");
     require(!parseNumberedStateName("q"), "a missing suffix should not parse");
     require(!parseNumberedStateName("q2tail"),
             "a partly numeric suffix should not parse");
+    require(!parseNumberedStateName("Q2"),
+            "state-number prefixes should remain case-sensitive");
     require(!parseNumberedStateName("q18446744073709551616"),
             "overflowing suffixes should not parse");
 }

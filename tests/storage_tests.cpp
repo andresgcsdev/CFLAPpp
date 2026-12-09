@@ -80,6 +80,35 @@ void savesAndLoadsACompleteAutomaton() {
             "blank symbols should survive round-trip");
 }
 
+void roundTripsQuotedNamesAndPunctuationSymbols() {
+    TemporaryFile file;
+    auto original = machineWithStates(
+        {{"q\"start", 17, 29, false}, {"end\\state", 83, 101, true}},
+        0, std::string("\"\\"),
+        '^');
+    original.transitions.push_back({0, 1, '"', '\\', 'R'});
+
+    std::string error;
+    require(saveAutomatonFile(file.string(), original, error),
+            "quoted names and punctuation symbols should be serializable");
+    LbaAutomaton loaded;
+    require(loadAutomatonFile(file.string(), loaded, error),
+            "quoted names and punctuation symbols should be parseable");
+    require(loaded.inputAlphabet == original.inputAlphabet &&
+                loaded.blankSymbol == original.blankSymbol,
+            "punctuation in the configured symbols should survive round-trip");
+    require(loaded.states[0].name == original.states[0].name &&
+                loaded.states[1].name == original.states[1].name,
+            "quoted and escaped state names should survive round-trip");
+    require(loaded.transitions.size() == 1 &&
+                loaded.transitions[0].from == 0 &&
+                loaded.transitions[0].to == 1 &&
+                loaded.transitions[0].read == '"' &&
+                loaded.transitions[0].write == '\\' &&
+                loaded.transitions[0].move == 'R',
+            "punctuation in transition rules should survive round-trip");
+}
+
 void loadsDraftsWithoutAStartState() {
     TemporaryFile file;
     auto original = machineWithStates({{"q0"}}, -1, "a");
@@ -144,6 +173,30 @@ void rejectsUnexpectedTrailingFileData() {
             "unexpected trailing data should be rejected");
 }
 
+void rejectsTruncatedStateAndTransitionRecordsTransactionally() {
+    TemporaryFile file;
+    auto existing = machineWithStates({{"keep", 4, 5, true}}, 0, "a");
+    std::string error;
+    {
+        std::ofstream output(file.path());
+        output << "CFLAP_LBA 2\n\"a\" 95 \"q0\" 1\n1\n\"q0\" 10";
+    }
+    require(!loadAutomatonFile(file.string(), existing, error),
+            "truncated state records should fail to load");
+    require(existing.states.size() == 1 && existing.states[0].name == "keep",
+            "a truncated state record must not replace the current model");
+
+    {
+        std::ofstream output(file.path());
+        output << "CFLAP_LBA 2\n\"a\" 95 \"q0\" 1\n1\n"
+                  "\"q0\" 10 20 0\n1\n\"q0\" \"q0\" 97";
+    }
+    require(!loadAutomatonFile(file.string(), existing, error),
+            "truncated transition records should fail to load");
+    require(existing.states.size() == 1 && existing.states[0].name == "keep",
+            "a truncated transition record must not replace the current model");
+}
+
 void reportsFileOpenAndModelValidationErrors() {
     TemporaryFile missing;
     LbaAutomaton loaded;
@@ -151,6 +204,11 @@ void reportsFileOpenAndModelValidationErrors() {
     require(!loadAutomatonFile(missing.string(), loaded, error),
             "opening a missing file should fail");
     require(!error.empty(), "file-open errors should be reported");
+
+    require(!saveAutomatonFile(std::filesystem::temp_directory_path().string(),
+                               machineWithStates({{"q0"}}), error),
+            "opening a directory as a file should fail");
+    require(!error.empty(), "write-open errors should be reported");
 
     TemporaryFile output;
     auto invalid = machineWithStates({{"q0"}, {"q0"}});
@@ -164,10 +222,12 @@ void reportsFileOpenAndModelValidationErrors() {
 void addStorageTests(std::vector<TestCase>& tests) {
     tests.insert(tests.end(), {
         {"automaton file round-trip", savesAndLoadsACompleteAutomaton},
+        {"escaped names and symbols round-trip", roundTripsQuotedNamesAndPunctuationSymbols},
         {"draft file round-trip", loadsDraftsWithoutAStartState},
         {"legacy state-number migration", migratesVersionOneFilesToTheNextUnusedStateNumber},
         {"transactional invalid load", rejectsMalformedFilesWithoutReplacingTheCurrentModel},
         {"trailing file data", rejectsUnexpectedTrailingFileData},
+        {"transactional truncated files", rejectsTruncatedStateAndTransitionRecordsTransactionally},
         {"storage error reporting", reportsFileOpenAndModelValidationErrors},
     });
 }

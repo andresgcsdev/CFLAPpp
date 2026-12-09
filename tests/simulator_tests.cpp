@@ -162,6 +162,63 @@ void terminatesRepeatedConfigurationsAsARejectingLoop() {
             "the repeated configuration should not be queued twice");
 }
 
+void haltsAtTheFirstAcceptingConfiguration() {
+    auto machine = machineWithStates(
+        {{"q0", 0, 0, true}, {"q1", 0, 0, true}}, 0, "a");
+    machine.transitions.push_back({0, 1, 'a', 'a', 'S'});
+
+    const auto result = simulateLba(machine, "a");
+    require(result.accepted, "the initial accepting state should accept");
+    require(result.path.size() == 1 && result.path.front().state == 0,
+            "an accepting state should halt without taking outgoing transitions");
+    require(result.exploredConfigurations == 1,
+            "a halting accepting configuration should not expand successors");
+}
+
+void deduplicatesEquivalentNondeterministicSuccessors() {
+    auto machine = machineWithStates(
+        {{"q0"}, {"q1"}, {"qf", 0, 0, true}}, 0, "a");
+    machine.transitions = {
+        {0, 1, 'a', 'a', 'S'},
+        {0, 1, 'a', 'a', 'S'},
+        {1, 2, 'a', 'a', 'S'},
+    };
+
+    const auto result = simulateLba(machine, "a");
+    require(result.accepted, "the remaining unique branch should accept");
+    require(result.exploredConfigurations == 3,
+            "identical state, tape, and head configurations should be explored once");
+}
+
+void returnsTheShortestAcceptingNondeterministicTrace() {
+    auto machine = machineWithStates(
+        {{"q0"}, {"long"}, {"qf", 0, 0, true}}, 0, "a");
+    machine.transitions = {
+        {0, 1, 'a', 'a', 'S'},
+        {0, 2, 'a', 'a', 'S'},
+        {1, 2, 'a', 'a', 'S'},
+    };
+
+    const auto result = simulateLba(machine, "a");
+    require(result.accepted, "one branch should reach the accepting state");
+    require(result.path.size() == 2 && result.path.back().state == 2,
+            "breadth-first search should return the shortest accepting trace");
+}
+
+void preservesTheTapeChosenByTheAcceptingBranch() {
+    auto machine = machineWithStates(
+        {{"q0"}, {"dead"}, {"qf", 0, 0, true}}, 0, "a");
+    machine.transitions = {
+        {0, 1, 'a', 'a', 'S'},
+        {0, 2, 'a', 'b', 'S'},
+    };
+
+    const auto result = simulateLba(machine, "a");
+    require(result.accepted, "the branch that reaches the final state should accept");
+    require(result.path.back().tape == "b",
+            "the accepting trace should preserve that branch's tape write");
+}
+
 void reportsInputSymbolsOutsideTheInputAlphabet() {
     auto machine = machineWithStates({{"q0"}}, 0, "a");
     const auto result = simulateLba(machine, "b");
@@ -222,6 +279,10 @@ void addSimulatorTests(std::vector<TestCase>& tests) {
         {"right tape boundary", blocksMovesPastTheRightTapeBoundary},
         {"head position in configuration identity", distinguishesConfigurationsByHeadPosition},
         {"repeated configuration loop", terminatesRepeatedConfigurationsAsARejectingLoop},
+        {"accepting-state halt", haltsAtTheFirstAcceptingConfiguration},
+        {"duplicate successor elimination", deduplicatesEquivalentNondeterministicSuccessors},
+        {"shortest accepting trace", returnsTheShortestAcceptingNondeterministicTrace},
+        {"branch-local tape writes", preservesTheTapeChosenByTheAcceptingBranch},
         {"input alphabet validation", reportsInputSymbolsOutsideTheInputAlphabet},
         {"empty input alphabet validation", reportsAnEmptyInputAlphabet},
         {"start state validation", reportsMissingOrOutOfRangeStartStates},
